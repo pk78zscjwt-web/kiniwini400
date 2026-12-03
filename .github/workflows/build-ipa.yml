@@ -37,21 +37,47 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
-      - name: Inject game-only view and disable selection
+      - name: Inject game-only view, focus fix and key debug
         run: |
           cat >> ios/App/App/AppDelegate.swift <<'EOF'
 
           import WebKit
 
           class GameViewController: CAPBridgeViewController {
+              override func viewDidAppear(_ animated: Bool) {
+                  super.viewDidAppear(animated)
+                  _ = webView?.becomeFirstResponder()
+              }
               override func capacitorDidLoad() {
                   let js = #"""
                   (function(){
+                    var isTop = (window === window.top);
                     var sel = 'html,body,*{-webkit-user-select:none !important;user-select:none !important;-webkit-touch-callout:none !important;}';
                     var st = document.createElement('style');
                     st.textContent = sel;
                     (document.head || document.documentElement).appendChild(st);
-                    if (window !== window.top) { return; }
+                    function hud(text) {
+                      var h = document.getElementById('kfs-hud');
+                      if (!h) {
+                        h = document.createElement('div');
+                        h.id = 'kfs-hud';
+                        h.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:2147483647;background:rgba(0,0,0,0.7);color:#0f0;font:12px monospace;padding:2px 6px;pointer-events:none;';
+                        (document.body || document.documentElement).appendChild(h);
+                      }
+                      h.textContent = text;
+                    }
+                    function report(t, e) {
+                      var ae = document.activeElement;
+                      var m = (isTop ? 'top' : 'frame') + ' ' + t + ' ' + e.key + ' focus=' + (ae ? ae.tagName : 'none') + ' hasFocus=' + document.hasFocus();
+                      if (isTop) { hud(m); } else { try { window.top.postMessage({kfs: m}, '*'); } catch (x) {} }
+                    }
+                    ['keydown', 'keyup'].forEach(function(t) {
+                      window.addEventListener(t, function(e) { report(t, e); }, true);
+                    });
+                    if (!isTop) { return; }
+                    window.addEventListener('message', function(e) {
+                      if (e.data && e.data.kfs) { hud(e.data.kfs); }
+                    });
                     var lay = document.createElement('style');
                     lay.textContent = 'html,body{overflow:hidden !important;background:#000 !important;}';
                     (document.head || document.documentElement).appendChild(lay);
@@ -87,9 +113,15 @@ jobs:
                       s.setProperty('max-height', 'none', 'important');
                       s.setProperty('margin', '0', 'important');
                       s.setProperty('border', '0', 'important');
-                      s.setProperty('z-index', '2147483647', 'important');
+                      s.setProperty('z-index', '2147483646', 'important');
                       s.setProperty('display', 'block', 'important');
                     }
+                    function focusTarget() {
+                      if (!target) { return; }
+                      try { target.focus(); } catch (x) {}
+                      try { if (target.contentWindow) { target.contentWindow.focus(); } } catch (x) {}
+                    }
+                    window.addEventListener('pointerdown', function() { setTimeout(focusTarget, 0); }, true);
                     setInterval(apply, 500);
                     apply();
                   })();
