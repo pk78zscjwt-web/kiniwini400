@@ -37,6 +37,23 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
+      - name: Disable text selection (inject CSS)
+        run: |
+          cat >> ios/App/App/AppDelegate.swift <<'EOF'
+
+          import WebKit
+
+          class GameViewController: CAPBridgeViewController {
+              override func capacitorDidLoad() {
+                  let js = "var s=document.createElement('style');s.innerHTML='html,body,*{-webkit-user-select:none !important;user-select:none !important;-webkit-touch-callout:none !important;}';(document.head||document.documentElement).appendChild(s);"
+                  let script = WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+                  webView?.configuration.userContentController.addUserScript(script)
+              }
+          }
+          EOF
+          sed -i '' 's/customClass="CAPBridgeViewController" customModule="Capacitor"/customClass="GameViewController" customModule="App" customModuleProvider="target"/' ios/App/App/Base.lproj/Main.storyboard
+          grep -n "GameViewController" ios/App/App/Base.lproj/Main.storyboard ios/App/App/AppDelegate.swift
+
       - name: Build unsigned app
         run: |
           cd ios/App
