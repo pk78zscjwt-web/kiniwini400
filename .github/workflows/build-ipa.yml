@@ -1,0 +1,58 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Download latest Ruffle (selfhosted)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          URL=$(curl -sH "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/ruffle-rs/ruffle/releases?per_page=1" \
+            | jq -r '.[0].assets[] | select(.name|test("web-selfhosted")) | .browser_download_url' | head -n1)
+          echo "Ruffle: $URL"
+          curl -L -o ruffle.zip "$URL"
+          mkdir ruffle_tmp && unzip -q ruffle.zip -d ruffle_tmp
+          SRC=$(dirname "$(find ruffle_tmp -name ruffle.js | head -n1)")
+          mkdir -p www/ruffle
+          cp -R "$SRC"/. www/ruffle/
+          ls www/ruffle
+
+      - name: Setup Capacitor iOS
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build unsigned app
+        run: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R ios/App/build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr kiniwini.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiniwini-ipa
+          path: kiniwini.ipa
