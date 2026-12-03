@@ -2,6 +2,10 @@
   "appId": "com.example.kiniwini",
   "appName": "Kiniwini400",
   "webDir": "www",
+  "server": {
+    "url": "https://waflash.org/3826",
+    "allowNavigation": ["waflash.org", "*.waflash.org"]
+  },
   "ios": {
     "contentInset": "never"
   }
