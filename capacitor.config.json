@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.kiniwini",
+  "appName": "Kiniwini400",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  }
+}
