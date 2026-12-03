@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Kiniwini400</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #game { width: 100vw; height: 100vh; }
+  #msg { color: #fff; font: 16px sans-serif; padding: 24px; }
+</style>
+<script src="ruffle/ruffle.js"></script>
+</head>
+<body>
+<div id="game"><div id="msg">로딩 중...</div></div>
+<script>
+  window.addEventListener("load", () => {
+    if (!window.RufflePlayer) {
+      document.getElementById("msg").textContent = "ruffle.js 를 찾을 수 없습니다.";
+      return;
+    }
+    const ruffle = window.RufflePlayer.newest();
+    const player = ruffle.createPlayer();
+    player.style.width = "100%";
+    player.style.height = "100%";
+    const box = document.getElementById("game");
+    box.innerHTML = "";
+    box.appendChild(player);
+    player.load({
+      url: "kiniwini_61.swf",
+      autoplay: "on",
+      unmuteOverlay: "hidden",
+      letterbox: "on",
+      splashScreen: false
+    });
+  });
+</script>
+</body>
+</html>
