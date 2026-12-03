@@ -37,7 +37,7 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
-      - name: Disable text selection (inject CSS)
+      - name: Inject game-only view and disable selection
         run: |
           cat >> ios/App/App/AppDelegate.swift <<'EOF'
 
@@ -45,7 +45,55 @@ jobs:
 
           class GameViewController: CAPBridgeViewController {
               override func capacitorDidLoad() {
-                  let js = "var s=document.createElement('style');s.innerHTML='html,body,*{-webkit-user-select:none !important;user-select:none !important;-webkit-touch-callout:none !important;}';(document.head||document.documentElement).appendChild(s);"
+                  let js = #"""
+                  (function(){
+                    var sel = 'html,body,*{-webkit-user-select:none !important;user-select:none !important;-webkit-touch-callout:none !important;}';
+                    var st = document.createElement('style');
+                    st.textContent = sel;
+                    (document.head || document.documentElement).appendChild(st);
+                    if (window !== window.top) { return; }
+                    var lay = document.createElement('style');
+                    lay.textContent = 'html,body{overflow:hidden !important;background:#000 !important;}';
+                    (document.head || document.documentElement).appendChild(lay);
+                    var target = null;
+                    function isAd(el) {
+                      var s = String(el.src || '') + ' ' + String(el.id || '') + ' ' + String(el.className || '');
+                      return /google|doubleclick|adservice|syndication|adsbygoogle|adfit|kakao|aswift/i.test(s);
+                    }
+                    function pick() {
+                      var p = document.querySelector('ruffle-player, ruffle-embed, ruffle-object');
+                      if (p) { return p; }
+                      var list = document.querySelectorAll('iframe, canvas, embed, object');
+                      var best = null, area = 0;
+                      for (var i = 0; i < list.length; i++) {
+                        var el = list[i];
+                        if (isAd(el)) { continue; }
+                        var r = el.getBoundingClientRect();
+                        var a = r.width * r.height;
+                        if (r.width >= 300 && r.height >= 200 && a > area) { area = a; best = el; }
+                      }
+                      return best;
+                    }
+                    function apply() {
+                      if (!target || !target.isConnected) { target = pick(); }
+                      if (!target) { return; }
+                      var s = target.style;
+                      s.setProperty('position', 'fixed', 'important');
+                      s.setProperty('left', '0', 'important');
+                      s.setProperty('top', 'env(safe-area-inset-top, 0px)', 'important');
+                      s.setProperty('width', '100vw', 'important');
+                      s.setProperty('height', 'calc(100vh - env(safe-area-inset-top, 0px))', 'important');
+                      s.setProperty('max-width', 'none', 'important');
+                      s.setProperty('max-height', 'none', 'important');
+                      s.setProperty('margin', '0', 'important');
+                      s.setProperty('border', '0', 'important');
+                      s.setProperty('z-index', '2147483647', 'important');
+                      s.setProperty('display', 'block', 'important');
+                    }
+                    setInterval(apply, 500);
+                    apply();
+                  })();
+                  """#
                   let script = WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
                   webView?.configuration.userContentController.addUserScript(script)
               }
